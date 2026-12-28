@@ -93,12 +93,17 @@ jobs:
           DIGEST: ${{ steps.build.outputs.digest }}
         run: |
           set -euo pipefail
-          image="ghcr.io/${GITHUB_REPOSITORY,,}@$DIGEST"
-          docker buildx imagetools inspect --raw "$image" | jq -e '
+          repository="ghcr.io/${GITHUB_REPOSITORY,,}"
+          index=$(docker buildx imagetools inspect --raw "$repository@$DIGEST")
+          jq -e '
             [.manifests[].platform | select(.os == "linux") | .architecture] |
-            sort == ["amd64", "arm64"]'
+            sort == ["amd64", "arm64"]' <<<"$index"
+          # The classic Docker image store cannot hold two platforms under one index digest.
           for arch in amd64 arm64; do
+            manifest=$(jq -er --arg arch "$arch" '
+              .manifests[] | select(.platform.os == "linux" and .platform.architecture == $arch) |
+              .digest' <<<"$index")
             docker run --pull=always --rm --network none --read-only --cap-drop ALL \
-              --platform "linux/$arch" "$image" --help
+              --platform "linux/$arch" "$repository@$manifest" --help
           done
-          printf 'Verified linux/amd64 and linux/arm64 for `%s`\n' "$image" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Verified linux/amd64 and linux/arm64 for `%s`\n' "$repository@$DIGEST" >> "$GITHUB_STEP_SUMMARY"
