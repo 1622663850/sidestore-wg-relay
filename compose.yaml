@@ -2,9 +2,7 @@ name: sidestore-wg-relay
 
 services:
   loopback:
-    image: "${WG_RELAY_IMAGE:-sidestore-wg-relay:1.0.0-source}"
-    build: .
-    pull_policy: never
+    image: "${WG_RELAY_IMAGE:-ghcr.io/1622663850/sidestore-wg-relay:latest}"
     restart: unless-stopped
     stop_grace_period: 25s
     read_only: true

@@ -47,11 +47,11 @@ remotePort = 51820
 | 变更 | 同步修改 |
 | --- | --- |
 | 仅把公网端口改为 `51977` | frpc 的 `remotePort`、公网 UDP 放行、手机节点端口。容器不用重建 |
-| 更换宿主机发布端口 | `WG_PORT` 和 frpc 的 `localPort`，按原入口参数重新运行部署脚本使端口生效。容器内固定为 `51820/udp` |
+| 更换宿主机发布端口 | 修改 `WG_PORT` 和 frpc 的 `localPort`，在原目录运行 `docker compose up -d --wait --wait-timeout 100`。容器内固定为 `51820/udp` |
 | 宿主机局域网 IP 改变 | 如果限定了 `WG_BIND_IP`，同步修改并重新创建容器。调整 frpc 的 `localIP` 和局域网直连节点 |
 
 导出脚本使用 `WG_PORT` 生成手机配置。公网和本地端口不同时，记得将手机端口改成 `remotePort`。如果 `phone.conf` 已存在且参数不同，按[配置保护说明](../README.md#维护与数据保护)处理。
 
-通过另一网络连接小火箭，在 SideStore 触发一次 Health Check，前后分别执行 `sh deploy.sh status`。没有握手先查 UDP 链路。有握手但没有回环计数，再看[手机分流与故障排查](SHADOWROCKET.md#验收与故障排查)。
+通过另一网络连接小火箭，在 SideStore 触发一次 Health Check，前后分别执行 `docker compose exec -T loopback python3 /app/relay.py status`。没有握手先查 UDP 链路。有握手但没有回环计数，再看[手机分流与故障排查](SHADOWROCKET.md#验收与故障排查)。
 
 参考 [frp 代理配置字段](https://gofrp.org/zh-cn/docs/reference/proxy/) 和 [官方 UDP 映射示例](https://gofrp.org/zh-cn/docs/examples/dns/)。

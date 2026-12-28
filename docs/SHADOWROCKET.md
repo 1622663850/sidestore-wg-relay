@@ -57,7 +57,7 @@ DOMAIN,ani.sidestore.io,PROXY
 
 ## 验收与故障排查
 
-1. 在部署目录运行 `sh deploy.sh status` 记录基线。手机重新进入 Health Check，完成后再查一次状态。
+1. 在部署目录运行 `docker compose exec -T loopback python3 /app/relay.py status` 记录基线。完整仓库也可以用 `sh deploy.sh status`。手机重新进入 Health Check，完成后再查一次状态。
 2. 在同一 `table_handle` 下对比 `matched`、`forwarded`、`returned` 的包数增量，三者应同步增长，`denied` 和 `wrong_route` 不应增加。若表重建，应重新取基线。
 3. 确认健康检查通过，再实际刷新一个应用，核对本次结果和有效期，打开应用验证。服务器计数无法单独证明签名完成。
 
