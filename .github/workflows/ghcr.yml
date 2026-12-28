@@ -87,23 +87,59 @@ jobs:
           annotations: ${{ steps.meta.outputs.annotations }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
-      - name: Verify the published index and both entrypoints
+      - name: Verify the published index
         shell: bash
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
         run: |
           set -euo pipefail
           repository="ghcr.io/${GITHUB_REPOSITORY,,}"
-          index=$(docker buildx imagetools inspect --raw "$repository@$DIGEST")
-          jq -e '
+          docker buildx imagetools inspect --raw "$repository@$DIGEST" | jq -e '
             [.manifests[].platform | select(.os == "linux") | .architecture] |
-            sort == ["amd64", "arm64"]' <<<"$index"
-          # The classic Docker image store cannot hold two platforms under one index digest.
-          for arch in amd64 arm64; do
-            manifest=$(jq -er --arg arch "$arch" '
-              .manifests[] | select(.platform.os == "linux" and .platform.architecture == $arch) |
-              .digest' <<<"$index")
-            docker run --pull=always --rm --network none --read-only --cap-drop ALL \
-              --platform "linux/$arch" "$repository@$manifest" --help
-          done
+            sort == ["amd64", "arm64"]'
           printf 'Verified linux/amd64 and linux/arm64 for `%s`\n' "$repository@$DIGEST" >> "$GITHUB_STEP_SUMMARY"
+
+  compose:
+    name: Anonymous Compose deployment on linux/${{ matrix.arch }}
+    needs: publish
+    if: github.repository == '1622663850/sidestore-wg-relay'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Pull and start using only compose.yaml on a fresh runner
+        shell: bash
+        env:
+          ARCH: ${{ matrix.arch }}
+          WG_BIND_IP: 127.0.0.1
+        run: |
+          set -euo pipefail
+          work=$(mktemp -d)
+          cp compose.yaml "$work/"
+          cd "$work"
+          export DOCKER_CONFIG="$RUNNER_TEMP/anonymous-docker"
+          mkdir -m 700 "$DOCKER_CONFIG"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            export WG_RELAY_IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_REF_NAME#v}"
+          fi
+          docker compose pull
+          docker image inspect "$(docker compose config --images)" | jq -e \
+            --arg arch "$ARCH" --arg rev "$GITHUB_SHA" '
+              .[0] | .Architecture == $arch and .Config.Labels["org.opencontainers.image.revision"] == $rev'
+          trap 'docker compose down' EXIT
+          docker compose up -d --wait --wait-timeout 100 || {
+            docker compose logs --tail=10 loopback
+            exit 1
+          }
+          docker compose exec -T loopback python3 /app/relay.py health
+          docker compose exec -T loopback python3 /app/relay.py client relay.example.org
