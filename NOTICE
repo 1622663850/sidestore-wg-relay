@@ -1,0 +1,20 @@
+SideStore WG Relay
+
+This project adapts the stateless IPv4 reflection rule from
+taney/luci-app-sidestore-loopback, revision 7e9f1659540587fa3af0570d34cda10d5886b8b1.
+https://github.com/taney/luci-app-sidestore-loopback/tree/7e9f1659540587fa3af0570d34cda10d5886b8b1
+Upstream credits Taney Dich (concept and testing) and Grok Bot (OpenWrt
+implementation and packaging). Apache License 2.0 is included as LICENSE.
+
+Changes include a Python container supervisor, scoped nftables rules,
+ownership checks, counters, source validation, and direct IPv4 reflection
+on the incoming network device. This edition adds a dedicated WireGuard
+interface, single-peer key provisioning, ingress filtering, health checks,
+and a standalone Docker build.
+
+No SideStore, LiveContainer, Shadowrocket or Apple software is included.
+The Dockerfile installs separate Alpine packages under their own licenses.
+The standalone wg executable is supplied by the wireguard-tools-wg package
+(GPL-2.0-only). No prebuilt image or executable is distributed in this tree.
+Upstream: https://git.zx2c4.com/wireguard-tools/
+Alpine packaging: https://gitlab.alpinelinux.org/alpine/aports/-/tree/3.24-stable/main/wireguard-tools
